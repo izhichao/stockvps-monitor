@@ -4,7 +4,7 @@
 
 **⚡ 基于 Node.js 的轻量级自托管 VPS 补货监控系统**
 
-[🌐 StockVPS](https://stockvps.org) | [✨ TG 频道](https://t.me/stock_vps) | [📖 使用文档（WIP）](https://zhichao.org/posts/monitor)
+[🌐 StockVPS](https://www.stockvps.org) | [✨ TG 频道](https://t.me/stock_vps) | [📖 详细介绍](https://www.zhichao.org/posts/stockvps)
 
 </div>
 
@@ -22,9 +22,9 @@
 
 **StockVPS** 一共由三个部分组成：
 
-1. [🌐 **网站**](https://stockvps.org)：监控了**热门商家**的大部分套餐，支持按规格筛选，快速找出符合需求的套餐。
-2. 🔔 **补货监控（本仓库）**：网站上收录的商家有限，监控频率也较低，对于**冷门商家**以及**闪购套餐**可以自行部署监控。
-3. 🛒 **下单助手（WIP）**：油猴脚本，支持一键填充注册表单、购物车表单以及**一键下单**，抢购快人一步。
+1. [🌐 **StockVPS 官网**](https://www.stockvps.org/)：收录**热门 VPS 商家**的套餐，可按照 CPU、内存、硬盘、价格、地区等条件进行**筛选**，快速找到符合需求的套餐，也支持订阅套餐**补货通知**。
+2. 🔔 **StockVPS 补货监控（本仓库）**：网站上收录的商家有限，监控频率为**分钟级**，对于**冷门商家**以及**闪购套餐**可以自行部署**秒级监控**。
+3. [🛒 **StockVPS 油猴助手**](https://greasyfork.org/scripts/588076)：支持**一键填充**注册表单、VPS 信息以及**一键下单**，减少操作时间，抢购快人一步，此外还能自动**计算 VPS 剩余价值**。
 
 ### 🛠️ 原理
 
@@ -81,7 +81,7 @@ pnpm start
 
 | 环境变量 | 示例 | 说明 |
 | --- | :-: | :-: |
-| `STOCKVPS_URLS` | https://bwh81.net/aff.php?aff=46644&pid=44;https://bwh81.net/aff.php?aff=46644&pid=87 | 监控商品链接，多个链接用英文分号 `;` 分割 |
+| `STOCKVPS_URLS` | `https://bwh81.net/aff.php?aff=46644&pid=44;https://bwh81.net/aff.php?aff=46644&pid=87` | 监控商品链接，多个链接用英文分号 `;` 分割 |
 | `STOCKVPS_INTERVAL` | `60` (默认 1 分钟) | 监控频率，单位为**秒** |
 | `STOCKVPS_LOGS` | `true` (默认开启) | 是否打印详细日志 |
 | `STOCKVPS_PROXY` | `http://127.0.0.1:7890` (默认无) | 代理 |
@@ -92,11 +92,11 @@ pnpm start
 
 ### 📝 日志
 
-![日志](https://s3.zhichao.org/shared/stockvps-monitor-logs.webp)
+![日志](https://ceph.dpdns.org/images/stockvps-monitor-logs.webp)
 
 ### 🔔 通知
 
-![通知](https://s3.zhichao.org/shared/stockvps-monitor-gotify.webp)
+![通知](https://ceph.dpdns.org/images/stockvps-monitor-gotify.webp)
 
 ## ⚠️ 使用须知
 
