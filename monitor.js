@@ -72,7 +72,8 @@ const OUT_OF_STOCK_KEYWORDS = [
 
 console.log('当前版本: ' + version);
 console.log('StockVPS 官网: https://stockvps.org');
-console.log('StockVPS 频道: https://t.me/stock_vps\n');
+console.log('Telegram 频道: https://t.me/stock_vps\n');
+console.log('Telegram 频道: https://t.me/stock_vps_group\n');
 
 client
   .fetch(`${STOCKVPS_API}/api/script/version`)
