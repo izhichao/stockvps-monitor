@@ -12,7 +12,7 @@
 const { URL } = require('url');
 const { Impit } = require('impit');
 const cheerio = require('cheerio');
-const version = '1.1.1';
+const version = '1.1.2';
 const { sendNotify } = require('./sendNotify.js');
 
 const STOCKVPS_URLS = process.env.STOCKVPS_URLS || '';
@@ -21,7 +21,8 @@ const STOCKVPS_LOGS = process.env.STOCKVPS_LOGS || true;
 const STOCKVPS_PROXY = process.env.STOCKVPS_PROXY || '';
 const STOCKVPS_FS_PROXY = process.env.STOCKVPS_FS_PROXY || '';
 const STOCKVPS_FS_URL = process.env.STOCKVPS_FS_URL || '';
-const STOCKVPS_API = 'https://stockvps.org';
+const STOCKVPS_API = process.env.STOCKVPS_API || 'https://stockvps.org';
+const API_ENABLED = STOCKVPS_API !== 'disable';
 const LAGOM_DOMAINS = ['colocrossing', 'vmiss'];
 const urls = STOCKVPS_URLS.split(';');
 
@@ -75,24 +76,29 @@ console.log('StockVPS 官网: https://stockvps.org');
 console.log('Telegram 频道: https://t.me/stock_vps\n');
 console.log('Telegram 频道: https://t.me/stock_vps_group\n');
 
-client
-  .fetch(`${STOCKVPS_API}/api/script/version`)
-  .then((res) => res.json())
-  .then((data) => {
-    if (data.version === version) {
-      if (data.changelog !== '-') {
-        console.log('更新日志: ' + data.changelog + '\n');
+if (API_ENABLED) {
+  client
+    .fetch(`${STOCKVPS_API}/api/script/version`)
+    .then((res) => res.json())
+    .then((data) => {
+      if (data.version === version) {
+        if (data.changelog !== '-') {
+          console.log('更新日志: ' + data.changelog + '\n');
+        }
+        main();
+      } else {
+        console.log('最新版本: ' + data.version);
+        console.log('脚本已更新，请重新拉取脚本！');
       }
+    })
+    .catch(() => {
+      console.log('获取版本失败，将继续运行本地脚本...\n');
       main();
-    } else {
-      console.log('最新版本: ' + data.version);
-      console.log('脚本已更新，请重新拉取脚本！');
-    }
-  })
-  .catch(() => {
-    console.log('获取版本失败，将继续运行本地脚本...\n');
-    main();
-  });
+    });
+} else {
+  console.log('API 已禁用，直接运行本地脚本...\n');
+  main();
+}
 
 function main() {
   console.log('-------开始执行-------');
@@ -110,14 +116,6 @@ function main() {
     checkStock(url, index + 1);
     setInterval(() => checkStock(url, index + 1), STOCKVPS_INTERVAL * 1000);
   });
-
-  client
-    .fetch(`${STOCKVPS_API}/api/script/logs`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ urls: validUrls })
-    })
-    .catch(() => {});
 }
 
 const cfCache = {};
@@ -413,18 +411,20 @@ async function dmitTemplate($, url) {
 async function notifyTemplate(title, url, billing, detail) {
   let link = url;
 
-  try {
-    const response = await client.fetch(`${STOCKVPS_API}/api/script/url`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ url })
-    });
-    const res = await response.json();
+  if (API_ENABLED) {
+    try {
+      const response = await client.fetch(`${STOCKVPS_API}/api/script/url`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url })
+      });
+      const res = await response.json();
 
-    if (res.url && res.url.product) {
-      link = res.url.product;
-    }
-  } catch {}
+      if (res.url && res.url.product) {
+        link = res.url.product;
+      }
+    } catch {}
+  }
 
   return `
 🎁 名称
