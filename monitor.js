@@ -12,7 +12,6 @@
 const { URL } = require('url');
 const { Impit } = require('impit');
 const cheerio = require('cheerio');
-const version = '1.1.2';
 const { sendNotify } = require('./sendNotify.js');
 
 const STOCKVPS_URLS = process.env.STOCKVPS_URLS || '';
@@ -112,10 +111,7 @@ const OUT_OF_STOCK_KEYWORDS = [
   'Otsas'
 ];
 
-console.log('当前版本: ' + version);
 console.log('StockVPS 官网: https://stockvps.org');
-console.log('Telegram 频道: https://t.me/stock_vps\n');
-console.log('Telegram 频道: https://t.me/stock_vps_group\n');
 
 main();
 
