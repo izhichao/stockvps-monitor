@@ -18,30 +18,71 @@ const { sendNotify } = require('./sendNotify.js');
 const STOCKVPS_URLS = process.env.STOCKVPS_URLS || '';
 const STOCKVPS_INTERVAL = process.env.STOCKVPS_INTERVAL || 60;
 const STOCKVPS_LOGS = process.env.STOCKVPS_LOGS || true;
-const STOCKVPS_PROXY = process.env.STOCKVPS_PROXY || '';
+const STOCKVPS_PROXIES = process.env.STOCKVPS_PROXIES || process.env.SOCKS5_PROXIES || '';
 const STOCKVPS_FS_PROXY = process.env.STOCKVPS_FS_PROXY || '';
 const STOCKVPS_FS_URL = process.env.STOCKVPS_FS_URL || '';
-const STOCKVPS_API = process.env.STOCKVPS_API || 'https://stockvps.org';
-const API_ENABLED = STOCKVPS_API !== 'disable';
 const LAGOM_DOMAINS = ['colocrossing', 'vmiss'];
 const urls = STOCKVPS_URLS.split(';');
 
-let fsProxyUrl = STOCKVPS_FS_PROXY || STOCKVPS_PROXY;
+function parseProxies(raw) {
+  if (!raw) return [];
+  const list = [];
+  for (const item of raw.split(/[,;]/)) {
+    let entry = item.trim();
+    if (!entry) continue;
+    if (!entry.includes('://')) {
+      entry = `http://${entry}`;
+    }
+    const match = entry.match(/^(.*):(\d+)-(\d+)(\/?)$/);
+    if (match) {
+      const prefix = match[1];
+      const start = parseInt(match[2], 10);
+      const end = parseInt(match[3], 10);
+      const suffix = match[4];
+      if (start >= 1 && end <= 65535 && start <= end) {
+        for (let port = start; port <= end; port++) {
+          list.push(`${prefix}:${port}${suffix}`);
+        }
+        continue;
+      }
+    }
+    list.push(entry);
+  }
+  return list;
+}
+
+const proxyList = parseProxies(STOCKVPS_PROXIES);
+let proxyIndex = 0;
+
+function getProxyUrl() {
+  if (proxyList.length === 0) return '';
+  const url = proxyList[proxyIndex % proxyList.length];
+  proxyIndex = (proxyIndex + 1) % proxyList.length;
+  return url;
+}
+
+let fsProxyUrl = STOCKVPS_FS_PROXY.trim();
 if (fsProxyUrl && !fsProxyUrl.includes('://')) {
   fsProxyUrl = `http://${fsProxyUrl}`;
 }
 
-let proxyUrl = STOCKVPS_PROXY;
-if (proxyUrl && !proxyUrl.includes('://')) {
-  proxyUrl = `http://${proxyUrl}`;
-}
-
 const notifyStatus = {};
-const client = new Impit({
-  browser: 'chrome',
-  ignoreTlsErrors: false,
-  ...(proxyUrl ? { proxyUrl } : {})
-});
+const clientCache = new Map();
+
+function getClient(proxyUrl) {
+  const key = proxyUrl || '';
+  if (!clientCache.has(key)) {
+    clientCache.set(
+      key,
+      new Impit({
+        browser: 'chrome',
+        ignoreTlsErrors: false,
+        ...(key ? { proxyUrl: key } : {})
+      })
+    );
+  }
+  return clientCache.get(key);
+}
 
 const OUT_OF_STOCK_KEYWORDS = [
   'Out of Stock',
@@ -76,29 +117,7 @@ console.log('StockVPS 官网: https://stockvps.org');
 console.log('Telegram 频道: https://t.me/stock_vps\n');
 console.log('Telegram 频道: https://t.me/stock_vps_group\n');
 
-if (API_ENABLED) {
-  client
-    .fetch(`${STOCKVPS_API}/api/script/version`)
-    .then((res) => res.json())
-    .then((data) => {
-      if (data.version === version) {
-        if (data.changelog !== '-') {
-          console.log('更新日志: ' + data.changelog + '\n');
-        }
-        main();
-      } else {
-        console.log('最新版本: ' + data.version);
-        console.log('脚本已更新，请重新拉取脚本！');
-      }
-    })
-    .catch(() => {
-      console.log('获取版本失败，将继续运行本地脚本...\n');
-      main();
-    });
-} else {
-  console.log('API 已禁用，直接运行本地脚本...\n');
-  main();
-}
+main();
 
 function main() {
   console.log('-------开始执行-------');
@@ -145,7 +164,7 @@ function mergeCookies(oldCookies, setCookieHeader) {
   return Array.from(cookieMap.entries()).map(([name, value]) => ({ name, value }));
 }
 
-async function fetchViaFlareSolverr(targetUrl, cookies = []) {
+async function fetchViaFlareSolverr(targetUrl, cookies = [], fallbackProxyUrl = '') {
   const requestBody = {
     cmd: 'request.get',
     url: targetUrl,
@@ -153,8 +172,9 @@ async function fetchViaFlareSolverr(targetUrl, cookies = []) {
     maxTimeout: 60000
   };
 
-  if (fsProxyUrl) {
-    requestBody.proxy = { url: fsProxyUrl };
+  const activeFsProxy = fsProxyUrl || fallbackProxyUrl;
+  if (activeFsProxy) {
+    requestBody.proxy = { url: activeFsProxy };
   }
 
   const response = await fetch(STOCKVPS_FS_URL, {
@@ -178,6 +198,8 @@ async function fetchViaFlareSolverr(targetUrl, cookies = []) {
 
 async function checkStock(url, index) {
   try {
+    const proxyUrl = getProxyUrl();
+    const client = getClient(proxyUrl);
     const urlObj = new URL(url);
     const host = urlObj.host;
 
@@ -208,7 +230,7 @@ async function checkStock(url, index) {
 
     if (statusCode === 403 && STOCKVPS_FS_URL) {
       if (STOCKVPS_LOGS) console.log(`${time()} 监控 ${index} [${statusCode}] 通过 FlareSolverr 访问...`);
-      const result = await fetchViaFlareSolverr(url);
+      const result = await fetchViaFlareSolverr(url, [], proxyUrl);
       html = result.html;
       finalUrl = result.finalUrl;
       statusCode = result.statusCode;
@@ -269,7 +291,7 @@ async function checkStock(url, index) {
       const redirectUrl = confUrlObj.toString();
 
       if (usedFlareSolverr) {
-        const result = await fetchViaFlareSolverr(redirectUrl, cookies);
+        const result = await fetchViaFlareSolverr(redirectUrl, cookies, proxyUrl);
         html = result.html;
         finalUrl = result.finalUrl;
         statusCode = result.statusCode;
@@ -409,29 +431,12 @@ async function dmitTemplate($, url) {
 }
 
 async function notifyTemplate(title, url, billing, detail) {
-  let link = url;
-
-  if (API_ENABLED) {
-    try {
-      const response = await client.fetch(`${STOCKVPS_API}/api/script/url`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url })
-      });
-      const res = await response.json();
-
-      if (res.url && res.url.product) {
-        link = res.url.product;
-      }
-    } catch {}
-  }
-
   return `
 🎁 名称
 ${title}
 
 🔗 下单链接
-${link}
+${url}
 
 💰 价格
 ${billing}
